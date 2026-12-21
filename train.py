@@ -1,5 +1,7 @@
 """Train and evaluate. The newest recording of each sign is held out for testing."""
+import json
 import sys
+import time
 
 import joblib
 import matplotlib
@@ -7,7 +9,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import ConfusionMatrixDisplay, classification_report
+from sklearn.metrics import ConfusionMatrixDisplay, classification_report, confusion_matrix
 
 from core import DATA, MODEL_FILE, MODELS
 
@@ -34,9 +36,25 @@ model = RandomForestClassifier(n_estimators=200, random_state=42, class_weight="
 model.fit(X_train, y_train)
 predicted = model.predict(X_test)
 
+print("Signs:", ", ".join(f"{k} ({len(v)} sessions)" for k, v in sessions.items()))
 report = classification_report(y_test, predicted, zero_division=0)
+report += f"\nAccuracy on newest (unseen) sessions: {(predicted == y_test).mean():.1%}\n"
 print(report)
 (MODELS / "report.txt").write_text(report)
+
+# Metrics for the app's Model Insights page
+labels = sorted(sessions)
+details = classification_report(y_test, predicted, zero_division=0, output_dict=True)
+metrics = {
+    "accuracy": float((predicted == y_test).mean()),
+    "labels": labels,
+    "per_class": {label: details[label] for label in labels if label in details},
+    "confusion": confusion_matrix(y_test, predicted, labels=labels).tolist(),
+    "train_samples": int(len(y_train)),
+    "test_samples": int(len(y_test)),
+    "trained_at": time.strftime("%Y-%m-%d %H:%M"),
+}
+(MODELS / "metrics.json").write_text(json.dumps(metrics, indent=2))
 ConfusionMatrixDisplay.from_predictions(y_test, predicted, xticks_rotation=45)
 plt.tight_layout()
 plt.savefig(MODELS / "confusion_matrix.png", dpi=150)

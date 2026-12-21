@@ -5,5 +5,9 @@ pandas
 scikit-learn
 matplotlib
 joblib
-streamlit>=1.40
+streamlit>=1.50
+streamlit-webrtc>=0.62
+streamlit-autorefresh
+av
 gTTS
+plotly>=5.19

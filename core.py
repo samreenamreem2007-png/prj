@@ -32,12 +32,24 @@ def create_detector():
     return vision.HandLandmarker.create_from_options(options)
 
 
+_last_timestamp = {}
+
+
+def _timestamp(detector):
+    """MediaPipe VIDEO mode needs strictly increasing timestamps per detector."""
+    now = int(time.monotonic() * 1000)
+    now = max(now, _last_timestamp.get(id(detector), -1) + 1)
+    _last_timestamp[id(detector)] = now
+    return now
+
+
 def process(detector, frame):
-    """Returns (mirrored frame with dots, 129 features or None if no hand)."""
+    """Takes a RAW camera frame (do not flip it first).
+    Returns (mirrored frame with dots, 129 features or None if no hand)."""
     frame = cv2.flip(frame, 1)
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-    result = detector.detect_for_video(image, int(time.monotonic() * 1000))
+    result = detector.detect_for_video(image, _timestamp(detector))
     if not result.hand_landmarks:
         return frame, None
 
